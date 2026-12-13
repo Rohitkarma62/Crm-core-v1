@@ -34,6 +34,7 @@ export function calculatePaymentTotals(saleAmount, paidBefore, paymentAmount) {
   const paidAfterCents = paidCents + paymentCents;
   const pendingCents = Math.max(0, saleCents - paidAfterCents);
   return {
+    paymentAmount: fromCents(paymentCents),
     paidAmount: fromCents(paidAfterCents),
     pendingAmount: fromCents(pendingCents),
     status: pendingCents === 0 ? 'Paid' : 'Pending'
