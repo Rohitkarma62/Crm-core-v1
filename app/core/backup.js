@@ -114,7 +114,7 @@ const mergeBackup=async payload=>{
       customerMap.set(row.id,id);
     }
     for(const row of tables.company_settings||[]){
-      const current=await txn.getFirstAsync('SELECT id FROM company_settings LIMIT 1');
+      const current=await txn.getFirstAsync('SELECT id,name,owner,terms FROM company_settings LIMIT 1');
       const logo=assetMap.get(row.logo_uri)||null;
       const signature=assetMap.get(row.signature_uri)||null;
       if(!current)await txn.runAsync('INSERT INTO company_settings(name,owner,logo_uri,signature_uri,terms) VALUES(?,?,?,?,?)',
