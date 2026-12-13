@@ -2,7 +2,8 @@ import { create } from 'zustand';
 import * as FileSystem from 'expo-file-system/legacy';
 import { getDatabase } from '../app/db/dbSetup';
 import { LEAD_STAGES,PAYMENT_METHODS } from '../app/core/constants';
-import { normalizeDate,normalizeError,nonNegativeMoney,positiveMoney,requiredText,validatePhone } from '../app/core/validation';
+import { normalizeDate,normalizeError,requiredText,validatePhone } from '../app/core/validation';
+import { calculatePaymentTotals,calculateSaleAmounts } from '../app/core/paymentCalculations';
 
 const emptyStats={leads:0,customers:0,sales:0,revenue:0,collection:0,pending:0};
 
@@ -124,19 +125,16 @@ export const useCRMStore=create((set,get)=>({
     set({payments:rows||[]}); return rows||[];
   },
   createSale:async({customerId,amount,date,workDescription,discountAmount})=>runAction(async()=>{
-    const value=positiveMoney(amount,'Work amount');
-    const discount=nonNegativeMoney(discountAmount||0,'Discount');
     if(!customerId) throw new Error('Customer is required');
-    if(discount>=value) throw new Error('Discount must be less than the work amount');
+    const totals=calculateSaleAmounts(amount,discountAmount||0);
     const db=await getDatabase();
     const customer=await db.getFirstAsync('SELECT id FROM customers WHERE id=?',[customerId]);
     if(!customer) throw new Error('Customer not found');
-    const finalAmount=Math.round((value-discount)*100)/100;
     const normalizedDate=normalizeDate(date);
     let saleId;
     await db.withExclusiveTransactionAsync(async(txn)=>{
       const result=await txn.runAsync('INSERT INTO sales(customer_id,amount,date,status,paid_amount,pending_amount,work_description,original_amount,discount_amount) VALUES(?,?,?,?,?,?,?,?,?)',
-        [customerId,finalAmount,normalizedDate,'Pending',0,finalAmount,String(workDescription||'').trim(),value,discount]);
+        [customerId,totals.amount,normalizedDate,totals.status,totals.paidAmount,totals.pendingAmount,String(workDescription||'').trim(),totals.originalAmount,totals.discountAmount]);
       saleId=result.lastInsertRowId;
       await txn.runAsync('UPDATE customers SET total_paid=COALESCE((SELECT SUM(amount) FROM payments WHERE customer_id=?),0),pending_amount=COALESCE((SELECT SUM(pending_amount) FROM sales WHERE customer_id=?),0) WHERE id=?',
         [customerId,customerId,customerId]);
@@ -145,7 +143,6 @@ export const useCRMStore=create((set,get)=>({
     return saleId;
   },'Sale creation failed'),
   addPayment:async({saleId,customerId,amount,method,screenshotUri})=>runAction(async()=>{
-    const value=positiveMoney(amount,'Payment amount');
     if(!PAYMENT_METHODS.includes(method)) throw new Error('Invalid payment method');
     if(!saleId||!customerId) throw new Error('Sale and customer are required');
     const db=await getDatabase();
@@ -155,14 +152,11 @@ export const useCRMStore=create((set,get)=>({
       if(Number(sale.customer_id)!==Number(customerId)) throw new Error('Payment customer does not match the sale');
       const paidRow=await txn.getFirstAsync('SELECT COALESCE(SUM(amount),0) paid FROM payments WHERE sale_id=?',[saleId]);
       const paidBefore=Number(paidRow?.paid||0);
-      const remaining=Math.max(0,Number(sale.amount)-paidBefore);
-      if(value>remaining+0.0001) throw new Error('Payment cannot exceed pending amount');
+      const totals=calculatePaymentTotals(sale.amount,paidBefore,amount);
       await txn.runAsync('INSERT INTO payments(sale_id,customer_id,amount,method,screenshot_uri,date) VALUES(?,?,?,?,?,?)',
-        [saleId,customerId,value,method,screenshotUri||null,new Date().toISOString()]);
-      const paidAfter=paidBefore+value;
-      const pending=Math.max(0,Number(sale.amount)-paidAfter);
+        [saleId,customerId,totals.paymentAmount,method,screenshotUri||null,new Date().toISOString()]);
       await txn.runAsync('UPDATE sales SET paid_amount=?,pending_amount=?,status=? WHERE id=?',
-        [paidAfter,pending,pending<=0.0001?'Paid':'Pending',saleId]);
+        [totals.paidAmount,totals.pendingAmount,totals.status,saleId]);
       await txn.runAsync('UPDATE customers SET total_paid=COALESCE((SELECT SUM(amount) FROM payments WHERE customer_id=?),0),pending_amount=COALESCE((SELECT SUM(pending_amount) FROM sales WHERE customer_id=?),0) WHERE id=?',
         [customerId,customerId,customerId]);
     });
