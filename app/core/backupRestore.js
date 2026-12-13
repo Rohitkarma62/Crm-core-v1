@@ -18,7 +18,7 @@ export const mergeBackupIntoDatabase = async (payload, { db, restoreAsset }) => 
   const assetMap = new Map();
   for (let i = 0; i < (payload.files || []).length; i++) {
     const asset = payload.files[i];
-    if (!asset?.originalPath || typeof asset.base64 !== 'string') continue;
+    if (!asset?.originalPath || typeof asset.base64 !== 'string' || assetMap.has(asset.originalPath)) continue;
     assetMap.set(asset.originalPath, await restoreAsset(asset, i));
   }
 
