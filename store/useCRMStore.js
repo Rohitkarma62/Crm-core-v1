@@ -154,7 +154,7 @@ export const useCRMStore=create((set,get)=>({
       const paidBefore=Number(paidRow?.paid||0);
       const totals=calculatePaymentTotals(sale.amount,paidBefore,amount);
       await txn.runAsync('INSERT INTO payments(sale_id,customer_id,amount,method,screenshot_uri,date) VALUES(?,?,?,?,?,?)',
-        [saleId,customerId,Number(amount),method,screenshotUri||null,new Date().toISOString()]);
+        [saleId,customerId,totals.paymentAmount,method,screenshotUri||null,new Date().toISOString()]);
       await txn.runAsync('UPDATE sales SET paid_amount=?,pending_amount=?,status=? WHERE id=?',
         [totals.paidAmount,totals.pendingAmount,totals.status,saleId]);
       await txn.runAsync('UPDATE customers SET total_paid=COALESCE((SELECT SUM(amount) FROM payments WHERE customer_id=?),0),pending_amount=COALESCE((SELECT SUM(pending_amount) FROM sales WHERE customer_id=?),0) WHERE id=?',
