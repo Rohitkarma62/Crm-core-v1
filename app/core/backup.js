@@ -146,7 +146,7 @@ const mergeBackup=async payload=>{
     }
     for(const row of tables.payments||[]){
       const saleId=resolveBackupReference(saleMap,row.sale_id);
-      const customerId=customerMap.get(row.customer_id)||row.customer_id;
+      const customerId=resolveBackupReference(customerMap,row.customer_id);
       const screenshot=assetMap.get(row.screenshot_uri)||null;
       await insertIfMissing(txn,
         'INSERT INTO payments(sale_id,customer_id,amount,method,screenshot_uri,date) VALUES(?,?,?,?,?,?)',
@@ -155,7 +155,7 @@ const mergeBackup=async payload=>{
         [saleId,Number(row.amount||0),row.method,row.date||'']);
     }
     for(const row of tables.invoices||[]){
-      const saleId=saleMap.get(row.sale_id)||row.sale_id;
+      const saleId=resolveBackupReference(saleMap,row.sale_id);
       const pdf=assetMap.get(row.pdf_path)||null;
       const image=assetMap.get(row.file_path)||null;
       const existing=await txn.getFirstAsync('SELECT id FROM invoices WHERE invoice_no=?',[row.invoice_no]);
