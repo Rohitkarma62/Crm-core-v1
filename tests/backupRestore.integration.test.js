@@ -110,7 +110,8 @@ test('restores related rows using newly assigned SQLite IDs and recalculates tot
   const { db, raw, getFirstAsync } = await makeDatabase();
   await db.runAsync('INSERT INTO customers(name,phone) VALUES(?,?)', ['Already here', '9000000000']);
 
-  const restoreAsset = async asset => '/restored/' + asset.name;\n  await mergeBackupIntoDatabase(backup(), { db, restoreAsset });
+  const restoreAsset = async asset => '/restored/' + asset.name;
+  await mergeBackupIntoDatabase(backup(), { db, restoreAsset });
 
   const customer = await getFirstAsync('SELECT * FROM customers WHERE phone=?', ['9111111111']);
   const sale = await getFirstAsync('SELECT * FROM sales WHERE work_description=?', ['Gate']);
