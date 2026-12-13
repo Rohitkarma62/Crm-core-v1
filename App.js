@@ -3,6 +3,7 @@ import {View,ActivityIndicator,Text,StyleSheet,Appearance,Animated,Easing} from 
 import {NavigationContainer,DarkTheme} from '@react-navigation/native';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import AppNavigator from './app/navigation/AppNavigator';
+import ErrorBoundary from './components/ErrorBoundary';
 import {initDatabase,seedCompanySettings} from './app/db/dbSetup';
 
 Text.defaultProps=Text.defaultProps||{};
@@ -30,13 +31,14 @@ export default function App(){
     ]);
     if(mounted)setReady(true);
    }catch(e){
+    console.error('Database initialization failed:',e);
     if(mounted)setError(e);
    }
   })();
   return()=>{mounted=false;intro.stop()};
  },[opacity,scale]);
 
- if(error)return <SafeAreaProvider><View style={s.center}><Text style={s.error}>Database error</Text><Text>{error.message}</Text></View></SafeAreaProvider>;
+ if(error)return <SafeAreaProvider><View style={s.center}><Text style={s.error}>Database setup failed</Text><Text style={s.message}>The offline database could not be prepared. Restart the app and try again. Your existing data has not been intentionally changed.</Text></View></SafeAreaProvider>;
  if(!ready)return <SafeAreaProvider><View style={s.center}>
   <Animated.View style={[s.logo, {opacity,transform:[{scale}]}]}>
    <Text style={s.logoText}>VF</Text>
@@ -45,7 +47,7 @@ export default function App(){
   <ActivityIndicator color="#ffffff" style={s.spinner}/>
   <Text style={s.loading}>Preparing offline database...</Text>
  </View></SafeAreaProvider>;
- return <SafeAreaProvider><NavigationContainer theme={DarkTheme}><AppNavigator/></NavigationContainer></SafeAreaProvider>;
+ return <SafeAreaProvider><ErrorBoundary><NavigationContainer theme={DarkTheme}><AppNavigator/></NavigationContainer></ErrorBoundary></SafeAreaProvider>;
 }
 const s=StyleSheet.create({
  center:{flex:1,alignItems:'center',justifyContent:'center',padding:20,backgroundColor:'#000000'},
@@ -54,5 +56,6 @@ const s=StyleSheet.create({
  brand:{fontSize:22,fontWeight:'800',color:'#ffffff',marginTop:24,textAlign:'center'},
  spinner:{marginTop:28},
  error:{fontSize:18,fontWeight:'800',color:'#ffffff',marginBottom:8},
+ message:{fontSize:14,lineHeight:21,color:'#dddddd',textAlign:'center'},
  loading:{marginTop:10,color:'#dddddd'}
 });
