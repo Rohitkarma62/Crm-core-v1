@@ -32,6 +32,8 @@ jobs:
         run: npm install
       - name: Static JavaScript validation
         run: npm run lint
+      - name: Automated unit tests
+        run: npm test
       - name: Validate Expo project
         run: npx expo-doctor
       - name: Validate Expo dependency compatibility
