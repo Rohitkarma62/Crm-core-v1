@@ -21,6 +21,7 @@ test('sale totals reject zero work amount and discount equal to work amount', ()
 
 test('partial payment keeps sale pending and rounds to paise', () => {
   assert.deepEqual(calculatePaymentTotals(100, 25.1, 10.2), {
+    paymentAmount: 10.2,
     paidAmount: 35.3,
     pendingAmount: 64.7,
     status: 'Pending'
@@ -29,6 +30,7 @@ test('partial payment keeps sale pending and rounds to paise', () => {
 
 test('exact final payment marks sale paid without floating point residue', () => {
   assert.deepEqual(calculatePaymentTotals(0.3, 0.1, 0.2), {
+    paymentAmount: 0.2,
     paidAmount: 0.3,
     pendingAmount: 0,
     status: 'Paid'
