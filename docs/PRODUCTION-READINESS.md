@@ -28,12 +28,14 @@ For each release, record:
 - Tester and test date:
 - Known limitations:
 
-## Current baseline (2026-10-18)
+## Current baseline (2026-12-13)
 
-- The Android release workflow has a recorded successful run: https://github.com/Rohitkarma62/Crm-core-v1/actions/runs/37804464206
-- The workflow ran lint, Expo Doctor, Expo dependency compatibility checks, Android prebuild, release APK build, and artifact upload.
-- The recorded run does not prove physical-device behavior or production signing/distribution readiness.
-- The repository currently has no committed `package-lock.json`; dependency reproducibility remains a release blocker.
+- App version: `1.0.2`; Android version code: `4`; application ID: `com.weldingworkshop.crm`.
+- The current Android workflow runs lint, unit tests, Expo Doctor, Expo dependency compatibility checks, Android prebuild, release APK build, APK signature verification, SHA-256 generation, and artifact upload.
+- The repository has no committed `package-lock.json`; dependency reproducibility remains a release blocker until a lockfile is committed and CI uses `npm ci`.
+- The workflow does not configure a dedicated production signing key from protected secrets. A successful `apksigner verify` only proves APK signature validity, not that the APK uses the intended production certificate.
+- No GitHub Release is published. CI artifacts are temporary and expire according to the Actions artifact retention policy.
+- Physical-device smoke testing has not been completed. Do not describe the app as production-ready until installation, upgrade, offline, payment, invoice/PDF, and backup/restore flows are checked on real Android hardware.
 
 ## Safety rules
 
