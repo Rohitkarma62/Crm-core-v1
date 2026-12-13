@@ -77,7 +77,7 @@ async function createLegacyDatabase(version) {
   `);
 
   if (version >= 1) {
-    raw.run('UPDATE sales SET original_amount=100,work_description=\'Gate fabrication\',discount_amount=0 WHERE id=1');
+    raw.run("UPDATE sales SET original_amount=100,work_description='Gate fabrication',discount_amount=0 WHERE id=1");
   }
   if (version >= 3) {
     raw.run('UPDATE sales SET paid_amount=40,pending_amount=60 WHERE id=1');
@@ -153,8 +153,9 @@ for (const startingVersion of [0, 1, 2, 3, 4, 5]) {
       () => raw.run("INSERT INTO payments(sale_id,customer_id,amount,method,date) VALUES(1,1,0,'Cash','2026-01-03')"),
       /Payment amount must be greater than 0/
     );
+    // Touch only a column watched by the sale-amount trigger, not the payment-total trigger.
     assert.throws(
-      () => raw.run('UPDATE sales SET amount=-1,paid_amount=0,pending_amount=0 WHERE id=1'),
+      () => raw.run('UPDATE sales SET original_amount=-1 WHERE id=1'),
       /Invalid sale amount/
     );
     raw.close();
