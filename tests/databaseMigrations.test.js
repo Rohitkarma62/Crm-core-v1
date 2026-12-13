@@ -154,7 +154,7 @@ for (const startingVersion of [0, 1, 2, 3, 4, 5]) {
       /Payment amount must be greater than 0/
     );
     assert.throws(
-      () => raw.run('UPDATE sales SET amount=-1 WHERE id=1'),
+      () => raw.run('UPDATE sales SET amount=-1,paid_amount=0,pending_amount=0 WHERE id=1'),
       /Invalid sale amount/
     );
     raw.close();
