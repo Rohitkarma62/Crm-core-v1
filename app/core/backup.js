@@ -1,6 +1,7 @@
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { getDatabase } from '../db/dbSetup';
+import { validateBackupPayload } from './backupValidation';
 
 const BACKUP_VERSION=1;
 const TABLES=['company_settings','leads','customers','sales','payments','invoices'];
@@ -180,6 +181,7 @@ export const importCRMBackup=async()=>{
   if(!uri)throw new Error('Backup file could not be read.');
   const raw=await FileSystem.readAsStringAsync(uri,{encoding:FileSystem.EncodingType.UTF8});
   const payload=JSON.parse(raw);
+  validateBackupPayload(payload);
   const safetyUri=await writeBackupFile(await buildBackup(),'VF_CRM_Safety_');
   await mergeBackup(payload);
   return {canceled:false,safetyUri};
