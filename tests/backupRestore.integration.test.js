@@ -89,7 +89,7 @@ const backup = () => ({
   format: 'VF_CRM_BACKUP',
   backup_version: 1,
   tables: {
-    company_settings: [{ id: 1, name: 'Vishwakarma Fabrication', owner: 'Owner', terms: 'Terms' }],
+    company_settings: [{ id: 1, name: 'Vishwakarma Fabrication', owner: 'Owner', terms: 'Terms', logo_uri: '/backup/logo.png' }],
     customers: [
       { id: 11, name: 'Existing customer', phone: '9000000000', total_paid: 0, pending_amount: 0 },
       { id: 12, name: 'New customer', phone: '9111111111', total_paid: 0, pending_amount: 0 }
@@ -100,7 +100,7 @@ const backup = () => ({
       original_amount: 1200, discount_amount: 200, date: '2026-01-02',
       status: 'Pending', paid_amount: 0, pending_amount: 1000
     }],
-    payments: [{ id: 41, sale_id: 31, customer_id: 12, amount: 400, method: 'UPI', date: '2026-01-03' }],
+    payments: [{ id: 41, sale_id: 31, customer_id: 12, amount: 400, method: 'UPI', screenshot_uri: '/backup/payment.png', date: '2026-01-03' }],
     invoices: [{ id: 51, sale_id: 31, invoice_no: 'VF-001', date: '2026-01-04' }]
   },
   files: []
@@ -110,7 +110,7 @@ test('restores related rows using newly assigned SQLite IDs and recalculates tot
   const { db, raw, getFirstAsync } = await makeDatabase();
   await db.runAsync('INSERT INTO customers(name,phone) VALUES(?,?)', ['Already here', '9000000000']);
 
-  await mergeBackupIntoDatabase(backup(), { db, restoreAsset: async () => null });
+  const restoreAsset = async asset => '/restored/' + asset.name;\n  await mergeBackupIntoDatabase(backup(), { db, restoreAsset });
 
   const customer = await getFirstAsync('SELECT * FROM customers WHERE phone=?', ['9111111111']);
   const sale = await getFirstAsync('SELECT * FROM sales WHERE work_description=?', ['Gate']);
