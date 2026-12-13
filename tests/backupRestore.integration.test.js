@@ -148,3 +148,72 @@ test('rolls back database changes when an imported payment violates SQLite const
   assert.equal(await getFirstAsync('SELECT id FROM payments WHERE amount=?', [400]), null);
   raw.close();
 });
+
+
+test('restores every attachment reference and writes duplicate source paths only once', async () => {
+  const { db, raw, getFirstAsync } = await makeDatabase();
+  const payload = backup();
+  payload.tables.company_settings[0].signature_uri = '/backup/signature.png';
+  payload.tables.payments[0].screenshot_uri = '/backup/payment.png';
+  payload.tables.invoices[0].pdf_path = '/backup/invoice.pdf';
+  payload.tables.invoices[0].file_path = '/backup/invoice-image.jpg';
+  payload.files = [
+    { originalPath: '/backup/logo.png', name: 'logo.png', base64: 'bG9nbw==' },
+    { originalPath: '/backup/signature.png', name: 'signature.png', base64: 'c2ln' },
+    { originalPath: '/backup/payment.png', name: 'payment.png', base64: 'cGF5' },
+    { originalPath: '/backup/invoice.pdf', name: 'invoice.pdf', base64: 'cGRm' },
+    { originalPath: '/backup/invoice-image.jpg', name: 'invoice-image.jpg', base64: 'aW1n' },
+    { originalPath: '/backup/logo.png', name: 'logo-duplicate.png', base64: 'ZHVw' }
+  ];
+  const restored = [];
+  const restoreAsset = async (asset, index) => {
+    restored.push({ source: asset.originalPath, index });
+    return '/restored/' + asset.name;
+  };
+
+  await mergeBackupIntoDatabase(payload, { db, restoreAsset });
+
+  const company = await getFirstAsync('SELECT logo_uri,signature_uri FROM company_settings LIMIT 1');
+  const payment = await getFirstAsync('SELECT screenshot_uri FROM payments LIMIT 1');
+  const invoice = await getFirstAsync('SELECT pdf_path,file_path FROM invoices WHERE invoice_no=?', ['VF-001']);
+
+  assert.deepEqual(company, {
+    logo_uri: '/restored/logo.png',
+    signature_uri: '/restored/signature.png'
+  });
+  assert.deepEqual(payment, { screenshot_uri: '/restored/payment.png' });
+  assert.deepEqual(invoice, {
+    pdf_path: '/restored/invoice.pdf',
+    file_path: '/restored/invoice-image.jpg'
+  });
+  assert.equal(restored.length, 5, 'each unique source attachment should be restored once');
+  assert.equal(restored.filter(item => item.source === '/backup/logo.png').length, 1);
+  raw.close();
+});
+
+test('keeps missing attachment references empty without blocking database restore', async () => {
+  const { db, raw, getFirstAsync } = await makeDatabase();
+  const payload = backup();
+  payload.tables.company_settings[0].logo_uri = '/backup/missing-logo.png';
+  payload.tables.payments[0].screenshot_uri = '/backup/missing-payment.png';
+  payload.tables.invoices[0].pdf_path = '/backup/missing-invoice.pdf';
+
+  await mergeBackupIntoDatabase(payload, {
+    db,
+    restoreAsset: async () => { throw new Error('No asset should be written'); }
+  });
+
+  assert.deepEqual(
+    await getFirstAsync('SELECT logo_uri FROM company_settings LIMIT 1'),
+    { logo_uri: null }
+  );
+  assert.deepEqual(
+    await getFirstAsync('SELECT screenshot_uri FROM payments LIMIT 1'),
+    { screenshot_uri: null }
+  );
+  assert.deepEqual(
+    await getFirstAsync('SELECT pdf_path FROM invoices WHERE invoice_no=?', ['VF-001']),
+    { pdf_path: null }
+  );
+  raw.close();
+});
