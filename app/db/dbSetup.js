@@ -8,13 +8,6 @@ export const getDatabase=()=>{
   return databasePromise;
 };
 
-async function addColumnIfMissing(db,table,column,definition){
-  try{await db.execAsync(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`)}catch(e){
-    const message=String(e?.message||e);
-    if(!/duplicate column|already exists/i.test(message)) throw e;
-  }
-}
-
 export async function initDatabase(){
   const db=await getDatabase();
   await db.execAsync(`
