@@ -2,6 +2,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { getDatabase } from '../db/dbSetup';
 import { validateBackupPayload } from './backupValidation';
+import { resolveBackupReference } from './backupReferences';
 
 const BACKUP_VERSION=1;
 const TABLES=['company_settings','leads','customers','sales','payments','invoices'];
@@ -125,7 +126,7 @@ const mergeBackup=async payload=>{
           [row.name||'',row.owner||'',logo,signature,row.terms||'',current.id]);
     }
     for(const row of tables.leads||[]){
-      const customerId=customerMap.get(row.customer_id)||null;
+      const customerId=resolveBackupReference(customerMap,row.customer_id,null);
       await insertIfMissing(txn,
         'INSERT INTO leads(name,phone,details,source,status,stages,follow_up_date,customer_id,created_at) VALUES(?,?,?,?,?,?,?,?,?)',
         [row.name||'',row.phone||'',row.details||'',row.source||'',row.status||'New',row.stages||'New',row.follow_up_date||null,customerId,row.created_at||new Date().toISOString()],
@@ -133,7 +134,7 @@ const mergeBackup=async payload=>{
     }
     const saleMap=new Map();
     for(const row of tables.sales||[]){
-      const customerId=customerMap.get(row.customer_id)||row.customer_id;
+      const customerId=resolveBackupReference(customerMap,row.customer_id);
       const amount=Number(row.amount||0);
       const workDescription=row.work_description||'';
       const id=await insertIfMissing(txn,
@@ -144,7 +145,7 @@ const mergeBackup=async payload=>{
       saleMap.set(row.id,id);
     }
     for(const row of tables.payments||[]){
-      const saleId=saleMap.get(row.sale_id)||row.sale_id;
+      const saleId=resolveBackupReference(saleMap,row.sale_id);
       const customerId=customerMap.get(row.customer_id)||row.customer_id;
       const screenshot=assetMap.get(row.screenshot_uri)||null;
       await insertIfMissing(txn,
