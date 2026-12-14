@@ -42,11 +42,58 @@ jobs:
         run: npx expo install --check
       - name: Generate native Android project
         run: npx expo prebuild --platform android --non-interactive
+      - name: Configure production Android signing
+        if: github.event_name != 'pull_request'
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_CERT_SHA256_FINGERPRINT: ${{ secrets.ANDROID_CERT_SHA256_FINGERPRINT }}
+        run: |
+          set -euo pipefail
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEY_ALIAS ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_PASSWORD ANDROID_CERT_SHA256_FINGERPRINT; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Required production signing secret $name is missing"
+              exit 1
+            fi
+          done
+
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/release.keystore
+          chmod 600 android/app/release.keystore
+          test -s android/app/release.keystore
+
+          cat >> android/app/build.gradle <<'GRADLE'
+
+          // Production signing is injected only in trusted main/manual release builds.
+          android {
+            signingConfigs {
+              release {
+                storeFile file("release.keystore")
+                storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+              }
+            }
+            buildTypes {
+              release {
+                signingConfig signingConfigs.release
+              }
+            }
+          }
+          GRADLE
       - name: Build release APK
         working-directory: android
+        env:
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: ./gradlew assembleRelease --no-daemon
-      - name: Verify APK and create SHA-256 checksum
+      - name: Verify APK signer and create SHA-256 checksum
         shell: bash
+        env:
+          ANDROID_CERT_SHA256_FINGERPRINT: ${{ secrets.ANDROID_CERT_SHA256_FINGERPRINT }}
         run: |
           set -euo pipefail
           apk="android/app/build/outputs/apk/release/app-release.apk"
@@ -54,7 +101,18 @@ jobs:
 
           apksigner="$(find "${ANDROID_HOME:?ANDROID_HOME is not configured}/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -n "$apksigner" || { echo "::error::Android apksigner tool was not found"; exit 1; }
-          "$apksigner" verify --verbose --print-certs "$apk"
+          signer_output="$("$apksigner" verify --verbose --print-certs "$apk" 2>&1)"
+          printf '%s\n' "$signer_output"
+
+          if [[ "$GITHUB_EVENT_NAME" != "pull_request" ]]; then
+            actual="$(printf '%s\n' "$signer_output" | awk -F': ' '/certificate SHA-256 digest:/ {print $2; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+            expected="$(printf '%s' "${ANDROID_CERT_SHA256_FINGERPRINT:?Missing expected certificate fingerprint}" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
+            if [[ -z "$actual" || "$actual" != "$expected" ]]; then
+              echo "::error::APK signer certificate fingerprint does not match the trusted keystore fingerprint"
+              exit 1
+            fi
+            echo "Production signing certificate fingerprint verified."
+          fi
 
           sha256sum "$apk" | tee "${apk}.sha256"
           echo "APK size: $(stat -c '%s bytes' "$apk")"
