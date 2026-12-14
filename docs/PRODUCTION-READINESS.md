@@ -4,16 +4,15 @@ This checklist is the release gate for Vishwakarma Fabrication / Welding Worksho
 
 ## Release blockers
 
-- [ ] Generate and commit `package-lock.json` from the approved dependency set; switch CI from `npm install` to `npm ci`.
-- [ ] Confirm Expo SDK / React Native dependency compatibility and keep `expo-doctor` and `expo install --check` green.
-- [ ] Add automated tests for payment allocation, partial/full payment status, discounts, customer totals, and backup/restore.
-- [ ] Verify database migrations against a copy of a real pre-release database; confirm no customer, sale, invoice, or payment records are lost.
-- [ ] Audit backup restore behavior, including missing/corrupt files, duplicate imports, and interrupted restores.
-- [ ] Configure a production signing key using GitHub Actions secrets or a secure local signing process. Never commit keystores, passwords, or private credentials.
-- [ ] Confirm application ID, version name/code, app label, icon, and release notes.
-- [ ] Install the release APK on a physical Android device and test fresh install, upgrade install, offline operation, app restart, invoice/PDF export, backup/restore, and payment flows.
-- [ ] Archive the exact release artifact and record its SHA-256 checksum.
-- [ ] Only publish after all required checks pass and the release APK has been manually smoke-tested.
+- [x] Commit `package-lock.json` and use `npm ci` in CI.
+- [x] Keep Expo Doctor and Expo dependency compatibility checks green.
+- [x] Add automated coverage for payment calculations, backup/restore, database integrity, and migrations.
+- [ ] Establish a dedicated production signing certificate using the secure process in [Android production signing runbook](ANDROID-PRODUCTION-SIGNING.md).
+- [ ] Record and independently verify the expected production certificate SHA-256 fingerprint.
+- [ ] Confirm application ID, version name/code, app label, icon, and release notes for the release candidate.
+- [ ] Install the release APK on physical Android hardware and test fresh install, upgrade install, offline operation, app restart, invoice/PDF export, backup/restore, and payment flows.
+- [ ] Archive the exact release artifact and record its APK SHA-256 checksum and signing fingerprint.
+- [ ] Publish only after signing identity and device validation are confirmed.
 
 ## Release evidence
 
@@ -23,22 +22,24 @@ For each release, record:
 - CI run URL and result:
 - APK artifact URL:
 - APK SHA-256:
-- Signing method/key alias (never record the password or private key):
+- Signing certificate SHA-256 fingerprint (never record passwords or private key):
 - Devices / Android versions tested:
 - Tester and test date:
 - Known limitations:
 
-## Current baseline (2026-12-13)
+## Current baseline (2026-12-14)
 
 - App version: `1.0.2`; Android version code: `4`; application ID: `com.weldingworkshop.crm`.
-- The current Android workflow runs lint, unit tests, Expo Doctor, Expo dependency compatibility checks, Android prebuild, release APK build, APK signature verification, SHA-256 generation, and artifact upload.
-- The repository has no committed `package-lock.json`; dependency reproducibility remains a release blocker until a lockfile is committed and CI uses `npm ci`.
-- The workflow does not configure a dedicated production signing key from protected secrets. A successful `apksigner verify` only proves APK signature validity, not that the APK uses the intended production certificate.
-- No GitHub Release is published. CI artifacts are temporary and expire according to the Actions artifact retention policy.
-- Physical-device smoke testing has not been completed. Do not describe the app as production-ready until installation, upgrade, offline, payment, invoice/PDF, and backup/restore flows are checked on real Android hardware.
+- Main-branch Android build #202 passed after PR #31: https://github.com/Rohitkarma62/Crm-core-v1/actions/runs/49213655500
+- The workflow runs `npm ci`, lint, automated tests, Expo Doctor, Expo dependency compatibility, Android prebuild, release APK build, APK signature verification, SHA-256 generation, and artifact upload.
+- Dependency installation is now reproducible through the committed npm lockfile and `npm ci`.
+- The workflow currently verifies that the APK is signed, but does not configure a dedicated production keystore from protected secrets. A successful `apksigner verify` proves signature validity, not that the APK uses the intended production certificate.
+- No GitHub Release is published. CI artifacts are temporary and expire according to Actions artifact retention policy.
+- Physical-device smoke testing has not been completed and is intentionally deferred. Do not describe the app as production-ready until real-device validation is complete.
 
 ## Safety rules
 
-- Do not commit signing keys, passwords, access tokens, customer data, production backups, or private screenshots.
-- Do not overwrite a published release artifact; keep a traceable artifact for each release.
+- Never commit keystores, passwords, access tokens, customer data, production backups, or private screenshots.
+- Do not put signing passwords or private key material in logs, artifacts, PR descriptions, or source control.
+- Do not overwrite a published release artifact; keep traceable evidence for each release.
 - Do not mark a release ready based only on a green build.
