@@ -70,6 +70,8 @@ jobs:
           android {
             signingConfigs {
               release {
+                // The uploaded signing file was generated as JKS; do not rely on the JVM default (PKCS12).
+                storeType "JKS"
                 storeFile file("release.keystore")
                 storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
                 keyAlias System.getenv("ANDROID_KEY_ALIAS")
