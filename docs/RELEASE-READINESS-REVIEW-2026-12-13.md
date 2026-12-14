@@ -1,8 +1,8 @@
-# Release Readiness Review — 2026-12-13
+# Release Readiness Review — 2026-12-14
 
 ## Scope
 
-Review of the GitHub main branch after PR #29, including Expo configuration, CI workflow, dependency reproducibility, APK verification controls, and release evidence. This is a repository/CI review, not a physical-device certification.
+Follow-up review of the main branch after PR #31. This is a repository/CI review, not a physical-device certification.
 
 ## Application identity
 
@@ -10,43 +10,28 @@ Review of the GitHub main branch after PR #29, including Expo configuration, CI 
 - Expo version: 1.0.2
 - Android application ID: `com.weldingworkshop.crm`
 - Android version code: 4
-- Orientation: portrait
-- New architecture: disabled
 
-## CI gate
+## CI evidence
 
-The current workflow includes ESLint, Node automated tests, Expo Doctor, Expo dependency compatibility, Android native prebuild, Gradle release APK build, APK signature verification with `apksigner`, SHA-256 checksum generation, and upload of the APK plus checksum as a GitHub Actions artifact.
+Main-branch Android Release Build #202 completed successfully after PR #31:
+https://github.com/Rohitkarma62/Crm-core-v1/actions/runs/49213655500
 
-The post-PR #29 main-branch run is https://github.com/Rohitkarma62/Crm-core-v1/actions/runs/49089507784 . At review time, lint, tests, Expo Doctor, dependency compatibility, and native prebuild had passed. The Android release build was still running, so no APK artifact or checksum was yet confirmed. Update this report after the run completes.
+The workflow passed dependency installation with `npm ci`, lint, automated tests, Expo Doctor, Expo dependency compatibility, Android native prebuild, release APK build, APK signature verification, SHA-256 generation, and artifact upload.
 
 ## Findings
 
-### Release blockers
+### Resolved since the 2026-12-13 review
 
-- **No dependency lockfile:** the repository tree has no `package-lock.json`, while CI uses `npm install`. Dependency resolution is not fully reproducible. Commit a reviewed lockfile and use `npm ci`.
-- **Production signing not established:** the workflow verifies that the generated APK is signed, but does not inject or select a dedicated production keystore from protected secrets. Signature validity alone does not establish production signing identity. Confirm the certificate fingerprint against an independently stored expected fingerprint before distribution.
-- **No device validation:** no physical-device test evidence is recorded. A successful build does not prove fresh install, upgrade, offline database, backup/restore, payment, or invoice/PDF behavior.
-- **No published release:** there are no GitHub Releases. CI artifacts are build outputs, not a permanent release channel.
+- **Dependency reproducibility:** `package-lock.json` is now committed and CI uses `npm ci`.
 
-### Confirmed strengths
+### Remaining release blockers
 
-- App identity and version fields are explicitly configured.
-- CI runs static validation, automated tests, Expo compatibility checks, native prebuild, APK signature verification, and checksum generation.
-- Existing tests cover validation, payment calculations, backup restore behavior, database integrity triggers, and database migrations.
-- Production readiness checklist now distinguishes CI success from signing and device validation.
+- **Production signing identity:** CI verifies APK signature validity, but no dedicated production keystore is confirmed as configured through protected secrets. Verify the APK certificate fingerprint against an independently stored expected fingerprint before distribution.
+- **Physical-device validation:** device smoke testing has not been completed and remains deferred. Validate fresh install, upgrade, offline operation, restart, payment, invoice/PDF, and backup/restore flows on real Android hardware before public release.
+- **Release archival:** no permanent GitHub Release has been published. Preserve the exact release APK, checksum, commit SHA, signing fingerprint, and test evidence before publishing.
 
 ## Release decision
 
 **Status: NOT READY FOR PUBLIC PRODUCTION DISTRIBUTION.**
 
-The codebase can continue through controlled QA. Before public distribution, add a lockfile, establish and verify the production signing certificate, complete physical-device smoke tests, and archive a release candidate with its checksum and test evidence.
-
-## Evidence to append after build completion
-
-- CI result:
-- APK artifact:
-- APK file size:
-- SHA-256:
-- Signing certificate SHA-256 fingerprint:
-- Android device / OS tested:
-- Test date and tester:
+CI and dependency reproducibility gates are green. Production signing identity and physical-device validation remain open. Follow the [Android production signing runbook](ANDROID-PRODUCTION-SIGNING.md) before enabling a production signing workflow.
