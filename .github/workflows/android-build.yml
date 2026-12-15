@@ -222,11 +222,20 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" != "pull_request" ]]; then
             actual="$(printf '%s\n' "$signer_output" | awk -F': ' '/certificate SHA-256 digest:/ {print $2; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
             expected="$(printf '%s' "${ANDROID_CERT_SHA256_FINGERPRINT:?Missing expected certificate fingerprint}" | tr -d '[:space:]:' | tr '[:upper:]' '[:lower:]')"
-            if [[ -z "$actual" || "$actual" != "$expected" ]]; then
-              echo "::error::APK signer certificate fingerprint does not match the trusted keystore fingerprint"
+            keystore_cert="$RUNNER_TEMP/release-keystore-cert.pem"
+            keytool -exportcert -rfc -storetype JKS \
+              -keystore android/app/release.keystore \
+              -storepass "$ANDROID_KEYSTORE_PASSWORD" \
+              -alias "$ANDROID_KEY_ALIAS" > "$keystore_cert"
+            keystore_fingerprint="$(openssl x509 -in "$keystore_cert" -outform DER | sha256sum | awk '{print $1}' | tr '[:upper:]' '[:lower:]')"
+            echo "APK signer fingerprint prefix: ${actual:0:12}"
+            echo "Trusted fingerprint prefix: ${expected:0:12}"
+            echo "Decoded JKS certificate fingerprint prefix: ${keystore_fingerprint:0:12}"
+            if [[ -z "$actual" || "$actual" != "$expected" || "$actual" != "$keystore_fingerprint" ]]; then
+              echo "::error::APK signer certificate does not match both the trusted fingerprint and the decoded JKS certificate."
               exit 1
             fi
-            echo "Production signing certificate fingerprint verified."
+            echo "Production signing certificate fingerprint verified against the JKS certificate and trusted secret."
           fi
 
           sha256sum "$apk" | tee "${apk}.sha256"
