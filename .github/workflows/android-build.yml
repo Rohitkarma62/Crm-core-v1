@@ -180,6 +180,30 @@ jobs:
           done
           echo "::error::Gradle dependency downloads remained rate-limited after 3 attempts."
           exit 1
+      - name: Explicitly sign release APK with trusted JKS
+        if: github.event_name != 'pull_request'
+        shell: bash
+        env:
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          apk="android/app/build/outputs/apk/release/app-release.apk"
+          keystore="android/app/release.keystore"
+          test -s "$apk"
+          test -s "$keystore"
+          apksigner="$(find "${ANDROID_HOME:?ANDROID_HOME is not configured}/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -n "$apksigner"
+          "$apksigner" sign \
+            --ks "$keystore" \
+            --ks-key-alias "$ANDROID_KEY_ALIAS" \
+            --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
+            --key-pass env:ANDROID_KEY_PASSWORD \
+            --out "$RUNNER_TEMP/app-release-signed.apk" \
+            "$apk"
+          mv "$RUNNER_TEMP/app-release-signed.apk" "$apk"
+          echo "Release APK explicitly signed with the trusted JKS keystore."
       - name: Verify APK signer and create SHA-256 checksum
         shell: bash
         env:
