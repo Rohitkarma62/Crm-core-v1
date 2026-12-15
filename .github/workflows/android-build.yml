@@ -195,12 +195,12 @@ jobs:
           test -s "$keystore"
           apksigner="$(find "${ANDROID_HOME:?ANDROID_HOME is not configured}/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -n "$apksigner"
-          "$apksigner" sign \\
-            --ks "$keystore" \\
-            --ks-key-alias "$ANDROID_KEY_ALIAS" \\
-            --ks-pass env:ANDROID_KEYSTORE_PASSWORD \\
-            --key-pass env:ANDROID_KEY_PASSWORD \\
-            --out "$RUNNER_TEMP/app-release-signed.apk" \\
+          "$apksigner" sign \
+            --ks "$keystore" \
+            --ks-key-alias "$ANDROID_KEY_ALIAS" \
+            --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
+            --key-pass env:ANDROID_KEY_PASSWORD \
+            --out "$RUNNER_TEMP/app-release-signed.apk" \
             "$apk"
           mv "$RUNNER_TEMP/app-release-signed.apk" "$apk"
           echo "Release APK explicitly signed with the trusted JKS keystore."
