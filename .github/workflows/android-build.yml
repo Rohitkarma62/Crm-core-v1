@@ -85,13 +85,50 @@ jobs:
             }
           }
           GRADLE
+      - name: Preflight production Android keystore
+        if: github.event_name != 'pull_request'
+        shell: bash
+        working-directory: .
+        env:
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_CERT_SHA256_FINGERPRINT: ${{ secrets.ANDROID_CERT_SHA256_FINGERPRINT }}
+        run: |
+          set -euo pipefail
+          keystore="android/app/release.keystore"
+          test -s "$keystore"
+
+          echo "Checking JKS store password and alias..."
+          listing="$(keytool -list -v -storetype JKS -keystore "$keystore" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" 2>&1)" || {
+            echo "::error::Keystore password or alias check failed. Secret values are not printed."
+            printf '%s\\n' "$listing" | sed -E 's/(password|keypass)[^ ]*/\\1 [REDACTED]/Ig' | tail -n 8
+            exit 1
+          }
+
+          actual="$(printf '%s\\n' "$listing" | awk -F': ' '/SHA256:/{print $2; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          expected="$(printf '%s' "$ANDROID_CERT_SHA256_FINGERPRINT" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
+          if [[ -z "$actual" || "$actual" != "$expected" ]]; then
+            echo "::error::Decoded keystore certificate fingerprint does not match ANDROID_CERT_SHA256_FINGERPRINT."
+            exit 1
+          fi
+          echo "Store password, alias, and certificate fingerprint verified."
+
+          echo "Checking private-key password without exposing it..."
+          keytool -certreq -storetype JKS -keystore "$keystore" \\
+            -storepass "$ANDROID_KEYSTORE_PASSWORD" \\
+            -alias "$ANDROID_KEY_ALIAS" \\
+            -keypass "$ANDROID_KEY_PASSWORD" \\
+            -file "$RUNNER_TEMP/signing-preflight.csr" >/dev/null
+          rm -f "$RUNNER_TEMP/signing-preflight.csr"
+          echo "Private-key password verified."
       - name: Build release APK
         working-directory: android
         env:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: ./gradlew assembleRelease --no-daemon
+        run: ./gradlew assembleRelease --no-daemon --stacktrace
       - name: Verify APK signer and create SHA-256 checksum
         shell: bash
         env:
