@@ -115,10 +115,10 @@ jobs:
           echo "Store password, alias, and certificate fingerprint verified."
 
           echo "Checking private-key password without exposing it..."
-          keytool -certreq -storetype JKS -keystore "$keystore" \\
-            -storepass "$ANDROID_KEYSTORE_PASSWORD" \\
-            -alias "$ANDROID_KEY_ALIAS" \\
-            -keypass "$ANDROID_KEY_PASSWORD" \\
+          keytool -certreq -storetype JKS -keystore "$keystore" \
+            -storepass "$ANDROID_KEYSTORE_PASSWORD" \
+            -alias "$ANDROID_KEY_ALIAS" \
+            -keypass "$ANDROID_KEY_PASSWORD" \
             -file "$RUNNER_TEMP/signing-preflight.csr" >/dev/null
           rm -f "$RUNNER_TEMP/signing-preflight.csr"
           echo "Private-key password verified."
