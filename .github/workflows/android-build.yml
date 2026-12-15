@@ -134,7 +134,7 @@ jobs:
           }
 
           actual="$(printf '%s\\n' "$listing" | awk -F': ' '/SHA256:/{print $2; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
-          expected="$(printf '%s' "$ANDROID_CERT_SHA256_FINGERPRINT" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
+          expected="$(printf '%s' "$ANDROID_CERT_SHA256_FINGERPRINT" | tr -d '[:space:]:' | tr '[:upper:]' '[:lower:]')"
           if [[ -z "$actual" || "$actual" != "$expected" ]]; then
             echo "::error::Decoded keystore certificate fingerprint does not match ANDROID_CERT_SHA256_FINGERPRINT."
             exit 1
