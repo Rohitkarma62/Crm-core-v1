@@ -42,6 +42,33 @@ jobs:
         run: npx expo install --check
       - name: Generate native Android project
         run: npx expo prebuild --platform android --non-interactive
+      - name: Configure Gradle dependency cache
+        uses: gradle/actions/setup-gradle@v4
+      - name: Add Maven Central mirror fallback
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          mirror = 'maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }'
+          files = [Path("android/settings.gradle"), Path("android/build.gradle")]
+          patched = 0
+          for path in files:
+              if not path.exists():
+                  continue
+              source = path.read_text()
+              if "mavenCentral()" not in source:
+                  continue
+              if mirror in source:
+                  continue
+              source = source.replace("mavenCentral()", mirror + "\n        mavenCentral()")
+              path.write_text(source)
+              patched += 1
+          if patched == 0:
+              raise SystemExit("No generated Gradle Maven Central repository declarations were patched")
+          print(f"Added Google-hosted Maven Central mirror to {patched} Gradle file(s).")
+          PY
       - name: Configure production Android signing
         if: github.event_name != 'pull_request'
         shell: bash
@@ -128,7 +155,31 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: ./gradlew assembleRelease --no-daemon --stacktrace
+        shell: bash
+        run: |
+          set -uo pipefail
+          log="$RUNNER_TEMP/gradle-release-build.log"
+          for attempt in 1 2 3; do
+            echo "Gradle release build attempt $attempt/3"
+            set +e
+            ./gradlew assembleRelease --no-daemon --stacktrace 2>&1 | tee "$log"
+            status=${PIPESTATUS[0]}
+            set -e
+            if [[ "$status" -eq 0 ]]; then
+              exit 0
+            fi
+            if ! grep -Eqi 'HTTP.*(429|503)|status code (429|503)|Too Many Requests|Service Unavailable|Read timed out|Connection reset' "$log"; then
+              echo "::error::Gradle failed for a non-transient reason; not retrying."
+              exit "$status"
+            fi
+            if [[ "$attempt" -lt 3 ]]; then
+              delay=$((attempt * 30))
+              echo "::warning::Maven repository is rate-limiting requests. Retrying in $delay seconds."
+              sleep "$delay"
+            fi
+          done
+          echo "::error::Gradle dependency downloads remained rate-limited after 3 attempts."
+          exit 1
       - name: Verify APK signer and create SHA-256 checksum
         shell: bash
         env:
